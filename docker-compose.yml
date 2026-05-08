@@ -1,0 +1,13 @@
+services:
+  nb-engine:
+    build: .
+    volumes:
+      - ./src:/usr/local/app/src
+      - ./config:/usr/local/app/config
+      - ./logs:/usr/local/app/logs
+    environment:
+      - PYTHONPATH=/usr/local/app
+    tty: true            # Te permite interactuar con el contenedor
+    stdin_open: true     # Mantiene el canal de entrada abierto
+    restart: always      # Si el servidor se reinicia, tu lab vuelve a subir
+  

@@ -1,0 +1,4 @@
+config/
+__pycache__/
+logs/
+0_netbox_pre_nbengine.sql

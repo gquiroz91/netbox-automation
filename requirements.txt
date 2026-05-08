@@ -1,0 +1,4 @@
+pynetbox
+netmiko
+python-dotenv
+lxml
