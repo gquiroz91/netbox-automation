@@ -1,0 +1,8 @@
+# config/inventory.yaml
+firewalls:
+  #- name: "FW-PFSENSE-SUCURSAL-02"
+  #  ip: "10.60.1.1"
+  #  cluster: "Cluster-Proxmox-02"
+  #- name: "FW-PFSENSE-CORE-DATACENTER"
+  #  ip: "192.168.100.1"
+  #  cluster: "Cluster-VMware-Core"

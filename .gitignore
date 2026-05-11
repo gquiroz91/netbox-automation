@@ -1,4 +1,5 @@
-config/
+.env
+inventory.yaml
 __pycache__/
 logs/
 0_netbox_pre_nbengine.sql
