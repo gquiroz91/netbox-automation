@@ -10,4 +10,14 @@ services:
     tty: true            # Te permite interactuar con el contenedor
     stdin_open: true     # Mantiene el canal de entrada abierto
     restart: always      # Si el servidor se reinicia, tu lab vuelve a subir
+
+    networks:
+      - default                # La suya (netbox-automation_default)
+      - netbox-docker_default  # La de NetBox (tal cual sale en tu docker network ls)
+
+networks:
+  # Declaramos que esta red ya existe afuera
+  netbox-docker_default:
+    external: true
+
   

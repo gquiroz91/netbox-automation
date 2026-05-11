@@ -1,65 +1,62 @@
-# src/parsers.py
 import logging
+import html
 from lxml import etree
+import ipaddress
 
 logger = logging.getLogger(__name__)
 
 class PfSenseParser:
-    """
-    Inteligencia central para normalización de datos de pfSense.
-    Responsabilidad única: Transformar XML crudo en estructuras de datos agnósticas.
-    """
-    
     @staticmethod
-    def parse_nat_rules(raw_xml: str) -> list:
-        """
-        Aplica la Ecuación de Puertos buscando reglas de Port Forward.
-        Devuelve una lista de diccionarios normalizados.
-        """
-        logger.info("Iniciando parseo de payload XML (Mapeo NAT / Port Forwarding)...")
-        import html # Añadido para decodificar entidades HTML como &oacute;
-
+    def parse_nat_rules(raw_xml: str) -> dict:
+        logger.info("Normalización Jerárquica: Agrupando por Host Provisioning y NAT Rules...")
         try:
             root = etree.fromstring(raw_xml.encode('utf-8'))
-            normalized_rules = []
-            nat_rules = root.xpath('//nat/rule')
             
-            for rule in nat_rules:
-                if rule.find('disabled') is not None:
-                    continue
+            # 1. Mapeo de Redes (para Máscara y Gateway)
+            network_map = []
+            for iface in root.xpath('//interfaces/*'):
+                ip = iface.findtext('ipaddr')
+                mask = iface.findtext('subnet')
+                if ip and mask and not ip.startswith('dhcp'):
+                    net = ipaddress.ip_network(f"{ip}/{mask}", strict=False)
+                    network_map.append({'network': net, 'cidr': mask, 'gateway': ip})
 
-                # 1. Origen: Puede ser 'address' o 'network'
-                source = rule.findtext('source/address') or rule.findtext('source/network') or 'any'
-                
-                # 2. Destino: Puede ser 'address' o 'network' (Acá vive el "WAN address")
-                destination = rule.findtext('destination/address') or rule.findtext('destination/network') or 'any'
-                
-                # 3. Puerto Externo: pfSense lo anida DENTRO del nodo destination
-                external_port = rule.findtext('destination/port', default='')
-                
-                # 4. Target/Local: IP y puerto interno
-                internal_ip = rule.findtext('target', default='')
-                internal_port = rule.findtext('local-port', default='')
-                
-                # 5. Limpieza de Descripción
-                raw_desc = rule.findtext('descr', default='Sin descripcion')
-                description = html.unescape(raw_desc).strip()
+            # 2. Mapa de Aliases
+            alias_map = {
+                a.findtext('name'): a.findtext('address').split()[0]
+                for a in root.xpath('//aliases/alias')
+                if a.findtext('name') and a.findtext('address')
+            }
 
-                normalized_rules.append({
-                    'source': source,
-                    'destination': destination,
-                    'external_port': external_port,
-                    'internal_ip': internal_ip,
-                    'internal_port': internal_port,
-                    'description': description
+            vm_inventory = {}
+            for rule in root.xpath('//nat/rule'):
+                if rule.find('disabled') is not None: continue
+
+                target_name = rule.findtext('target', default='')
+                dest_ip = alias_map.get(target_name, target_name)
+                
+                # Si la VM no está en el inventario, creamos su bloque de provisión
+                if target_name not in vm_inventory:
+                    net_info = next((nm for nm in network_map if ipaddress.ip_address(dest_ip) in nm['network']), None)
+                    
+                    vm_inventory[target_name] = {
+                        "host_provisioning": {
+                            "ip": dest_ip,
+                            "mask": net_info['cidr'] if net_info else "24",
+                            "gateway": net_info['gateway'] if net_info else None
+                        },
+                        "nat_rules": []
+                    }
+
+                # Agregamos la regla a la lista de la VM
+                vm_inventory[target_name]["nat_rules"].append({
+                    "source_net": rule.findtext('interface', default='wan').lower(),
+                    "external_port": rule.findtext('destination/port', default=''),
+                    "internal_port": rule.findtext('local-port', default=''),
+                    "description": html.unescape(rule.findtext('descr', default='s/d')).strip()
                 })
 
-            logger.info(f"Normalización completada. Se extrajeron {len(normalized_rules)} reglas NAT activas.")
-            return normalized_rules
-
-        except etree.XMLSyntaxError as e:
-            logger.error(f"Falla crítica de integridad en el XML crudo: {e}")
-            raise
+            return vm_inventory
         except Exception as e:
-            logger.error(f"Falla sistémica en el motor de parseo: {e}")
+            logger.error(f"Falla en el motor de parseo: {e}")
             raise

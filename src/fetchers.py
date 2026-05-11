@@ -6,8 +6,8 @@ logger = logging.getLogger(__name__)
 
 class PfSenseFetcher:
     """
-    Proveedor de extracción para dispositivos pfSense usando SSH crudo.
-    Responsabilidad única: Conectar, ejecutar comandos y devolver datos.
+    Proveedor de extracción para dispositivos pfSense usando SSH crudo (Paramiko).
+    Responsabilidad única: Conectar, ejecutar comandos y devolver datos crudos.
     """
     def __init__(self, host, username, password, port=22):
         self.host = host
@@ -17,13 +17,11 @@ class PfSenseFetcher:
 
     def get_config_xml(self) -> str:
         """
-        Extrae el archivo config.xml usando un exec_command no interactivo.
+        Extrae el archivo config.xml completo del sistema de archivos de pfSense.
+        Utiliza exec_command para evitar colisiones con prompts interactivos.
         """
         logger.info(f"Iniciando conexión SSH (Paramiko) con pfSense en {self.host}")
-        
-        # Inicializar cliente SSH
         client = paramiko.SSHClient()
-        # Aceptar la llave ED25519 automáticamente (evita el error "authenticity of host can't be established")
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         
         try:
